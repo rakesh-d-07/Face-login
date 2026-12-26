@@ -14,7 +14,8 @@ from pathlib import Path
 PORT = 47831
 RUSTFACE = Path(__file__).resolve().parent.parent / "target/release/rustface"
 # Only this extension may ask. Its ID is given on the command line.
-ORIGIN = "chrome-extension://" + sys.argv[1]
+ORIGINS = {"chrome-extension://" + sys.argv[1]}
+ORIGINS.update("moz-extension://" + uuid for uuid in sys.argv[2:])
 # Held in memory (tmpfs), private to you, and deleted after each check.
 PREVIEW = Path(os.environ["XDG_RUNTIME_DIR"]) / "rustface-preview.jpg"
 # Only one check may use the camera at a time.
@@ -88,10 +89,11 @@ def check_pin(pin):
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         allowed = (
-            self.headers.get("Origin") == ORIGIN
+            self.headers.get("Origin") in ORIGINS
             and self.headers.get("Host") == f"127.0.0.1:{PORT}"
         )
         if not allowed:
+            print("Refused origin:", self.headers.get("Origin"), flush=True)
             self.send_error(403)
         elif self.path == "/auth":
             self.reply("application/json", json.dumps({"ok": authenticate()}).encode())
