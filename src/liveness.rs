@@ -91,10 +91,10 @@ fn eye_is_open(
     Ok(!found.is_empty())
 }
 
-pub fn verify_blink() -> opencv::Result<()> {
+pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
     if !enrollment::template_path().is_file() {
         println!("No enrollment found. Run: rustface enroll");
-        return Ok(());
+        return Ok(false);
     }
     let saved = enrollment::load_embeddings()?;
 
@@ -109,7 +109,9 @@ pub fn verify_blink() -> opencv::Result<()> {
     let mut recognizer = recognizer::FaceRecognizer::new()?;
     let mut camera = camera::open_camera()?;
     let window = "RustFace - Blink check (ESC cancels)";
-    highgui::named_window(window, highgui::WINDOW_AUTOSIZE)?;
+    if show_window {
+        highgui::named_window(window, highgui::WINDOW_AUTOSIZE)?;
+    }
     println!("Look at the camera, then blink once. This cannot unlock your laptop.");
 
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -166,6 +168,9 @@ pub fn verify_blink() -> opencv::Result<()> {
             last_nose = None;
         }
 
+        if !show_window {
+            continue;
+        }
         imgproc::put_text(
             &mut frame,
             status,
@@ -184,7 +189,9 @@ pub fn verify_blink() -> opencv::Result<()> {
     }
 
     camera.release()?;
-    highgui::destroy_all_windows()?;
+    if show_window {
+        highgui::destroy_all_windows()?;
+    }
     println!(
         "{}",
         if matched {
@@ -193,5 +200,5 @@ pub fn verify_blink() -> opencv::Result<()> {
             "NO MATCH (no blink from your face within 10 seconds, or cancelled)"
         }
     );
-    Ok(())
+    Ok(matched)
 }

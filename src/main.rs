@@ -17,7 +17,15 @@ fn run() -> opencv::Result<()> {
         "preview" => camera::preview(),
         "enroll" => enrollment::enroll(),
         "verify-demo" => recognizer::verify_demo(),
-        "verify-blink" => liveness::verify_blink(),
+        "verify-blink" => liveness::verify_blink(true).map(|_| ()),
+        // Exit code: 0 = match, 1 = no match, 2 = error.
+        "auth" => match liveness::verify_blink(false) {
+            Ok(matched) => process::exit(if matched { 0 } else { 1 }),
+            Err(error) => {
+                eprintln!("RustFace error: {error}");
+                process::exit(2);
+            }
+        },
         "status" => {
             let path = enrollment::template_path();
             if path.exists() {
