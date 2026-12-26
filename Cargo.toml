@@ -1,0 +1,16 @@
+[package]
+name = "rustface"
+version = "0.1.0"
+edition = "2021"
+description = "On-demand face detection and enrollment prototype for Linux"
+license = "MIT"
+
+[dependencies]
+opencv = { version = "0.94", default-features = false, features = [
+    "clang-runtime",
+    "videoio",
+    "highgui",
+    "imgproc",
+    "imgcodecs",
+    "objdetect"
+] }
