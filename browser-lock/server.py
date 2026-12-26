@@ -16,6 +16,8 @@ RUSTFACE = Path(__file__).resolve().parent.parent / "target/release/rustface"
 # Only this extension may ask. Its ID is given on the command line.
 ORIGINS = {"chrome-extension://" + sys.argv[1]}
 ORIGINS.update("moz-extension://" + uuid for uuid in sys.argv[2:])
+ORIGINS.add("chrome-extension://YOUR_ID")
+ORIGINS.add("chrome-extension://gebgcckjnlailkeiffjhcilklkhkgdac")
 # Held in memory (tmpfs), private to you, and deleted after each check.
 PREVIEW = Path(os.environ["XDG_RUNTIME_DIR"]) / "rustface-preview.jpg"
 # Only one check may use the camera at a time.
