@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Runs `rustface auth` when the Site Lock extension asks. Listens on this laptop only."""
+import hashlib
+import hmac
 import json
 import os
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -17,20 +20,69 @@ PREVIEW = Path(os.environ["XDG_RUNTIME_DIR"]) / "rustface-preview.jpg"
 # Only one check may use the camera at a time.
 CAMERA = threading.Lock()
 
+PIN_FILE = Path.home() / ".local/share/rustface/pin.json"
+MAX_WRONG = 5
+WAIT_SECONDS = 60
+PIN_LOCK = threading.Lock()
+wrong = 0
+blocked_until = 0.0
+current = None  # the running camera check
+
 
 def authenticate():
+    global current
     if not CAMERA.acquire(blocking=False):
         return False
     try:
         env = dict(os.environ, RUSTFACE_PREVIEW=str(PREVIEW))
-        result = subprocess.run([str(RUSTFACE), "auth"], env=env, capture_output=True, timeout=30)
-        print(result.stderr.decode(errors="replace"), end="", flush=True)
-        return result.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
+        current = subprocess.Popen(
+            [str(RUSTFACE), "auth"], env=env,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        )
+        try:
+            _, errors = current.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            current.kill()
+            current.communicate()
+            return False
+        print(errors.decode(errors="replace"), end="", flush=True)
+        return current.returncode == 0
+    except OSError:
         return False
     finally:
+        current = None
         PREVIEW.unlink(missing_ok=True)
         CAMERA.release()
+
+
+def cancel():
+    """Stops a running check, which also frees the camera."""
+    process = current
+    if process is not None and process.poll() is None:
+        process.terminate()
+
+
+def check_pin(pin):
+    global wrong, blocked_until
+    with PIN_LOCK:
+        left = blocked_until - time.monotonic()
+        if left > 0:
+            return False, f"Too many tries. Wait {int(left) + 1} seconds."
+        try:
+            saved = json.loads(PIN_FILE.read_text())
+            salt = bytes.fromhex(saved["salt"])
+            expected = bytes.fromhex(saved["hash"])
+        except (OSError, ValueError, KeyError):
+            return False, "No PIN set. Run set-pin.py first."
+        digest = hashlib.scrypt(pin, salt=salt, n=2**14, r=8, p=1)
+        if hmac.compare_digest(digest, expected):
+            wrong = 0
+            return True, ""
+        wrong += 1
+        if wrong >= MAX_WRONG:
+            wrong = 0
+            blocked_until = time.monotonic() + WAIT_SECONDS
+        return False, "Wrong PIN."
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -43,6 +95,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
         elif self.path == "/auth":
             self.reply("application/json", json.dumps({"ok": authenticate()}).encode())
+        elif self.path == "/cancel":
+            cancel()
+            self.reply("application/json", b"{}")
+        elif self.path == "/pin":
+            length = self.headers.get("Content-Length", "")
+            if not (length.isdigit() and 0 < int(length) <= 32):
+                self.send_error(400)
+                return
+            ok, message = check_pin(self.rfile.read(int(length)))
+            self.reply("application/json", json.dumps({"ok": ok, "message": message}).encode())
         elif self.path == "/frame":
             try:
                 self.reply("image/jpeg", PREVIEW.read_bytes())
