@@ -1,7 +1,0 @@
-# RustFace prototype configuration.
-# Environment variables RUSTFACE_CAMERA and RUSTFACE_CASCADE can override defaults.
-camera_index = 0
-frame_width = 640
-frame_height = 480
-# Authentication is deliberately disabled in this prototype.
-authentication_enabled = false
