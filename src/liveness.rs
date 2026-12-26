@@ -1,12 +1,16 @@
 //! Blink check. Experimental: stops a still photo at best, not a video replay.
 
 use opencv::{
-    core::{Mat, Point, Point2f, Rect, Scalar, Size, Vector},
-    highgui, imgproc,
+    core::{self, Mat, Point, Point2f, Rect, Scalar, Size, Vector},
+    highgui, imgcodecs, imgproc,
     objdetect::CascadeClassifier,
     prelude::*,
 };
-use std::time::{Duration, Instant};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
 use crate::{camera, detector, enrollment, recognizer};
 
@@ -91,12 +95,37 @@ fn eye_is_open(
     Ok(!found.is_empty())
 }
 
+/// Saves a mirrored JPEG of the current frame for the lock page.
+fn write_preview(path: &Path, frame: &Mat, status: &str) -> opencv::Result<()> {
+    let mut mirrored = Mat::default();
+    core::flip(frame, &mut mirrored, 1)?;
+    imgproc::put_text(
+        &mut mirrored,
+        status,
+        Point::new(10, 30),
+        imgproc::FONT_HERSHEY_SIMPLEX,
+        0.8,
+        Scalar::new(40.0, 220.0, 40.0, 0.0),
+        2,
+        imgproc::LINE_8,
+        false,
+    )?;
+    let mut jpeg = Vector::<u8>::new();
+    imgcodecs::imencode(".jpg", &mirrored, &mut jpeg, &Vector::new())?;
+    let temp = path.with_extension("tmp");
+    fs::write(&temp, jpeg.as_slice())
+        .and_then(|_| fs::rename(&temp, path))
+        .map_err(|e| opencv::Error::new(opencv::core::StsError, e.to_string()))
+}
+
 pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
     if !enrollment::template_path().is_file() {
         println!("No enrollment found. Run: rustface enroll");
         return Ok(false);
     }
     let saved = enrollment::load_embeddings()?;
+    let preview = std::env::var_os("RUSTFACE_PREVIEW").map(PathBuf::from);
+    let started = Instant::now();
 
     let mut cascade = CascadeClassifier::new(EYE_CASCADE)?;
     if cascade.empty()? {
@@ -114,6 +143,9 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
     }
     println!("Look at the camera, then blink once. This cannot unlock your laptop.");
 
+    let ready = started.elapsed();
+    let mut frames = 0u32;
+    let mut open_frames = 0u32;
     let deadline = Instant::now() + Duration::from_secs(10);
     let mut blink = Blink::default();
     let mut last_nose: Option<Point2f> = None;
@@ -121,6 +153,7 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
 
     while !matched && Instant::now() < deadline {
         let mut frame = camera::read_frame(&mut camera)?;
+        frames += 1;
         let faces = detector.detect(&frame)?;
         let mut status = "Show one face";
 
@@ -147,8 +180,14 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
                 Eyes::Unsure => "Hold still",
             };
 
-            // Every open-eyed frame must be you, so faces cannot be swapped.
-            let stranger = eyes == Eyes::Open && {
+            // Recognition is the slow step: run it on every 5th open-eyed frame,
+            // and on every one after the eyes have closed.
+            let check = eyes == Eyes::Open
+                && (open_frames % 5 == 0 || blink.closed_since.is_some());
+            if eyes == Eyes::Open {
+                open_frames += 1;
+            }
+            let stranger = check && {
                 let live = recognizer.embed(&frame, face)?;
                 let best = saved
                     .iter()
@@ -159,15 +198,20 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
 
             if moved || stranger {
                 blink.reset();
+                open_frames = 0;
                 status = if stranger { "Not recognised" } else { "Hold still" };
             } else {
                 matched = blink.update(eyes, Instant::now());
             }
         } else {
             blink.reset();
+            open_frames = 0;
             last_nose = None;
         }
 
+        if let Some(path) = &preview {
+            write_preview(path, &frame, status)?;
+        }
         if !show_window {
             continue;
         }
@@ -188,6 +232,12 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
         }
     }
 
+    let checked = started.elapsed() - ready;
+    eprintln!(
+        "Ready in {:.1}s, then {frames} frames in {:.1}s",
+        ready.as_secs_f32(),
+        checked.as_secs_f32()
+    );
     camera.release()?;
     if show_window {
         highgui::destroy_all_windows()?;
