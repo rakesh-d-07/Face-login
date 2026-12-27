@@ -56,3 +56,4 @@ The `verify-demo` command only compares normalized pixel values. It is not
 robust face recognition, can be fooled, and must never be used to unlock a
 computer. The `auth` module always refuses. No PAM or desktop login integration
 is installed. Keep password authentication enabled.
+# Face-login
