@@ -1,28 +1,75 @@
-<!doctype html>
-<meta charset="utf-8">
-<title>Locked</title>
-<style>
-  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column;
-         align-items: center; justify-content: center; gap: 1rem;
-         font-family: sans-serif; background: #111; color: #eee; text-align: center; }
-  h1, p { margin: 0; }
-  [hidden] { display: none !important; }
-  img { width: min(480px, 90vw); border-radius: 12px; }
-  button, input { font-size: 1.2rem; padding: 0.6rem 1.2rem; }
-  input { width: 10rem; text-align: center; }
-  /* Dark room: the white page lights your face. */
-  body.white { background: #fff; color: #111; justify-content: flex-start; padding-top: 0.5rem; }
-  body.white img { width: 200px; order: -1; }
-  body.white h1, body.white form { display: none; }
-</style>
-<h1>Locked by RustFace</h1>
-<img id="preview" alt="Camera preview" hidden>
-<p id="status">Click Unlock, look at the camera and blink once.</p>
-<button id="unlock" autofocus>Unlock</button>
-<button id="cancel" hidden>Cancel</button>
-<form id="pinform">
-  <input id="pin" type="password" inputmode="numeric" maxlength="12" placeholder="Backup PIN" autocomplete="off">
-  <button>Use PIN</button>
-</form>
-<script src="sites.js"></script>
-<script src="lock.js"></script>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RustFace - Locked</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="container">
+
+        <header class="Header">
+            <h1>Hello Rakesh, Welcome!</h1>
+            <p>
+                Please show your face to the camera and blink your eyes to unlock.
+                <br>
+                Or you can use your PIN to unlock.
+            </p>
+        </header>
+
+        <main class="Main">
+
+            <!-- Camera preview -->
+            <img id="preview" alt="Camera preview" hidden>
+
+            <!-- Face image -->
+            <div class="main-container">
+                <img src="2.jpg" alt="Face Image" class="face-image">
+            </div>
+
+            <!-- Unlock buttons -->
+            <div class="controls">
+
+                <button class="unlock-button" id="unlock" autofocus>
+                    Unlock
+                </button>
+
+                <button id="cancel" hidden>
+                    Cancel
+                </button>
+
+                <!-- Backup PIN -->
+                <form id="pinform">
+                    <input
+                        id="pin"
+                        type="password"
+                        inputmode="numeric"
+                        maxlength="12"
+                        placeholder="Backup PIN"
+                        autocomplete="off"
+                        class="pin"
+                    >
+
+                    <button type="submit" class="pin-button">
+                        Use PIN
+                    </button>
+                </form>
+
+                <!-- Status message -->
+                <p id="status">
+                    </p>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- JavaScript -->
+    <script src="sites.js"></script>
+    <script src="lock.js"></script>
+
+</body>
+</html>

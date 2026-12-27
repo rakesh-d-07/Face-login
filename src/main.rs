@@ -1,8 +1,10 @@
+mod apps;
 mod auth;
 mod camera;
 mod detector;
 mod enrollment;
 mod liveness;
+mod pin;
 mod recognizer;
 
 use std::{env, process};
@@ -26,6 +28,9 @@ fn run() -> opencv::Result<()> {
                 process::exit(2);
             }
         },
+        "run" => apps::run(env::args_os().skip(2)),
+        "lock" => apps::lock(&env::args().nth(2).unwrap_or_default()),
+        "unlock" => apps::unlock(&env::args().nth(2).unwrap_or_default()),
         "status" => {
             let path = enrollment::template_path();
             if path.exists() {

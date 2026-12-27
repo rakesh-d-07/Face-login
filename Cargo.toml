@@ -14,3 +14,4 @@ opencv = { version = "0.94", default-features = false, features = [
     "imgcodecs",
     "objdetect"
 ] }
+scrypt = { version = "0.11", default-features = false }

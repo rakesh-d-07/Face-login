@@ -118,6 +118,51 @@ fn write_preview(path: &Path, frame: &Mat, status: &str) -> opencv::Result<()> {
         .map_err(|e| opencv::Error::new(opencv::core::StsError, e.to_string()))
 }
 
+const PREVIEW_WIDTH: i32 = 320;
+const PREVIEW_HEIGHT: i32 = 240;
+
+/// Average brightness (0 to 255) below this counts as a dark room.
+const DARK_BELOW: f64 = 70.0;
+const WHITE_AFTER: Duration = Duration::from_millis(2500);
+
+/// Size of the laptop panel, or a common size if it cannot be read.
+fn screen_size() -> (i32, i32) {
+    fs::read_dir("/sys/class/drm")
+        .ok()
+        .and_then(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_name().to_string_lossy().contains("eDP"))
+                .find_map(|e| {
+                    let modes = fs::read_to_string(e.path().join("modes")).ok()?;
+                    let (width, height) = modes.lines().next()?.split_once('x')?;
+                    Some((width.parse().ok()?, height.parse().ok()?))
+                })
+        })
+        .unwrap_or((1366, 768))
+}
+
+fn brightness(frame: &Mat) -> opencv::Result<f64> {
+    let mean = core::mean(frame, &core::no_array())?;
+    Ok((mean[0] + mean[1] + mean[2]) / 3.0)
+}
+
+/// A white picture the size of the screen, with the camera view at the top.
+/// The white light falls on your face.
+fn white_screen(frame: &Mat) -> opencv::Result<Mat> {
+    let (width, height) = screen_size();
+    let mut canvas =
+        Mat::new_rows_cols_with_default(height, width, frame.typ(), Scalar::all(255.0))?;
+    let mut small = Mat::default();
+    let size = Size::new(PREVIEW_WIDTH, PREVIEW_HEIGHT);
+    imgproc::resize(frame, &mut small, size, 0.0, 0.0, imgproc::INTER_AREA)?;
+    let top = Rect::new((width - PREVIEW_WIDTH) / 2, 10, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+    let mut place = Mat::roi_mut(&mut canvas, top)?;
+    small.copy_to(&mut place)?;
+    drop(place);
+    Ok(canvas)
+}
+
 pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
     if !enrollment::template_path().is_file() {
         println!("No enrollment found. Run: rustface enroll");
@@ -139,7 +184,8 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
     let mut camera = camera::open_camera()?;
     let window = "RustFace - Blink check (ESC cancels)";
     if show_window {
-        highgui::named_window(window, highgui::WINDOW_AUTOSIZE)?;
+        highgui::named_window(window, highgui::WINDOW_NORMAL | highgui::WINDOW_GUI_NORMAL)?;
+        highgui::resize_window(window, PREVIEW_WIDTH, PREVIEW_HEIGHT)?;
     }
     println!("Look at the camera, then blink once. This cannot unlock your laptop.");
 
@@ -147,6 +193,8 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
     let mut frames = 0u32;
     let mut open_frames = 0u32;
     let deadline = Instant::now() + Duration::from_secs(10);
+    let since = Instant::now();
+    let mut white = false;
     let mut blink = Blink::default();
     let mut last_nose: Option<Point2f> = None;
     let mut matched = false;
@@ -226,7 +274,24 @@ pub fn verify_blink(show_window: bool) -> opencv::Result<bool> {
             imgproc::LINE_8,
             false,
         )?;
-        highgui::imshow(window, &frame)?;
+        let dark = frames > 4 && brightness(&frame)? < DARK_BELOW;
+        if !white && (dark || since.elapsed() > WHITE_AFTER) {
+            white = true;
+            highgui::set_window_property(
+                window,
+                highgui::WND_PROP_FULLSCREEN,
+                highgui::WINDOW_FULLSCREEN as f64,
+            )?;
+        }
+        if white {
+            highgui::imshow(window, &white_screen(&frame)?)?;
+        } else {
+            highgui::imshow(window, &frame)?;
+            if frames <= 3 {
+                let left = (screen_size().0 - PREVIEW_WIDTH) / 2;
+                highgui::move_window(window, left, 10)?;
+            }
+        }
         if highgui::wait_key(1)? & 0xff == 27 {
             break;
         }

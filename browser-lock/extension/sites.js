@@ -1,6 +1,6 @@
 // Sites to lock. Subdomains are included.
 const SITES = ["instagram.com", "web.whatsapp.com", "snapchat.com"];
-const UNLOCK_MINUTES = 5;
+const UNLOCK_MINUTES = 525600;
 
 function isLocked(url) {
   try {
