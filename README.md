@@ -4,7 +4,7 @@ RustFace is an on-demand Linux face-detection and enrollment prototype written
 in Rust using OpenCV. It is not a login/authentication product yet.
 
 # Windows installation
-[Windows installation steps ] (https://github.com/rakesh-d-07/Face-login/blob/main/Windows-instalation.md)
+## Windows installation steps  https://github.com/rakesh-d-07/Face-login/blob/main/Windows-instalation.md
 
 ## Requirements (Kubuntu/Ubuntu)
 
