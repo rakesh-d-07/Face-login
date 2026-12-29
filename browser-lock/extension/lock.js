@@ -33,10 +33,9 @@ function stopView() {
 
 async function unlock() {
   stopView();
-  const until = Date.now() + UNLOCK_MINUTES * 60000;
-  await chrome.storage.session.set({ until });
-  chrome.alarms.create("relock", { when: until });
-  if (target && isLocked(target)) location.replace(target);
+  if (!target || !isLocked(target)) return;
+  await chrome.runtime.sendMessage({ type: "unlock", url: target });
+  location.replace(target);
 }
 
 function brightness(image) {

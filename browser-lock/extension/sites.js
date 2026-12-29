@@ -1,6 +1,5 @@
 // Sites to lock. Subdomains are included.
 const SITES = ["instagram.com", "web.whatsapp.com", "snapchat.com"];
-const UNLOCK_MINUTES = 525600;
 
 function isLocked(url) {
   try {
@@ -10,4 +9,11 @@ function isLocked(url) {
   } catch {
     return false;
   }
+}
+
+// Which locked site an address belongs to, or undefined.
+function siteOf(url) {
+  if (!isLocked(url)) return undefined;
+  const { hostname } = new URL(url);
+  return SITES.find((s) => hostname === s || hostname.endsWith("." + s));
 }
