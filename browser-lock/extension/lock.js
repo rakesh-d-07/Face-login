@@ -1,5 +1,5 @@
 const SERVICE = "http://127.0.0.1:47831";
-const DARK_BELOW = 70;      // average brightness, 0 to 255
+const DARK_BELOW = 95;      // average brightness, 0 to 255
 const WHITE_AFTER = 2500;   // ms without a match before the screen turns white
 const byId = (id) => document.getElementById(id);
 const unlockButton = byId("unlock");
@@ -74,7 +74,6 @@ unlockButton.addEventListener("click", async () => {
   unlockButton.hidden = true;
   cancelButton.hidden = false;
   status.textContent = "Look at the camera and blink once.";
-  whiteTimer = setTimeout(goWhite, WHITE_AFTER);
   showPreview();
   try {
     const reply = await (await post("/auth")).json();

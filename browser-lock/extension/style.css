@@ -508,3 +508,17 @@ body {
         transition: none !important;
     }
 }
+
+/* RustFace dark room: lock.js adds "white" so the screen lights your face. */
+body.white, body.white .lock-screen { background: #fff; }
+body.white .background, body.white .overlay, body.white .badge, body.white .Header,
+body.white .divider, body.white #pinform, body.white .face-image,
+body.white .biometric-ring, body.white .biometric-pulse { display: none; }
+body.white .lock-screen { align-items: flex-start; padding-top: 12px; }
+body.white .container { background: none; border: none; box-shadow: none; animation: none;
+    padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.white .avatar-stage { margin-bottom: 14px; }
+body.white .main-container { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
+body.white .action-row { justify-content: center; }
+body.white .cancel-button { color: #991b1b; border-color: #f87171; }
+body.white #status { color: #111; background: none; border: none; }
