@@ -1,4 +1,5 @@
 target/
 models/*.onnx
 src.backup-*/
-.gitignore
+browser-lock/extension/1.jpg
+browser-lock/extension/2.jpg
