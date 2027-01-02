@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+:root { color-scheme: light dark; font-family: "Noto Sans", sans-serif; }
+body { max-width: 620px; margin: 24px auto; padding: 0 16px; }
+section { border: 1px solid #8886; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+[hidden] { display: none !important; }
+input:not([type=checkbox]) { box-sizing: border-box; width: 100%; padding: 9px; margin: 4px 0; font: inherit; }
+button { padding: 9px 14px; margin: 4px 4px 4px 0; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font: inherit; }
+label { display: flex; gap: 10px; align-items: center; padding: 5px 0; }
+img { width: 24px; height: 24px; }
+#apps { max-height: 280px; overflow-y: auto; }
+#message { text-align: center; }
+</style>
+<section id="face" hidden><h2>Step 1: Enrol your face</h2>
+  <button data-cmd="enroll">Enrol face</button><button data-cmd="skip">Skip</button></section>
+<section id="pin" hidden><h2>Step 2: Set a PIN or password</h2>
+  <input id="new1" type="password" placeholder="6 to 32 characters">
+  <input id="new2" type="password" placeholder="Repeat"><button id="create">Continue</button></section>
+<section id="login" hidden><h2>Unlock</h2>
+  <input id="code" type="password" placeholder="PIN or password">
+  <button id="unlock">Unlock</button><button id="byFace" data-cmd="face_login">Use face</button></section>
+<main id="home" hidden>
+  <section><h2>Apps to lock</h2><input id="find" placeholder="Search"><div id="apps"></div></section>
+  <section><h2>Websites to lock</h2>
+    <textarea id="sites" rows="4" style="width:100%" placeholder="One per line: instagram.com"></textarea>
+    <input id="extension" placeholder="Browser extension ID"><button id="save">Save</button></section>
+  <section><h2>Settings</h2><p id="faceState"></p>
+    <input id="old" type="password" placeholder="Current PIN (to delete face or reset PIN)">
+    <input id="reset" type="password" placeholder="New PIN or password">
+    <input id="reset2" type="password" placeholder="Repeat new PIN or password">
+    <button data-cmd="enroll">Add face</button><button id="del">Delete face</button><button id="change">Reset PIN</button></section>
+</main>
+<p id="message" role="status"></p>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $("message").textContent = t;
+let list = [], ticked = new Set();
+async function send(data) {
+  say("Please wait…");
+  const reply = await fetch("/", { method: "POST", headers: { "X-Token": "TOKEN" }, body: JSON.stringify(data) });
+  const m = await reply.json();
+  say(m.message || "");
+  if (!m.screen) return;
+  for (const id of ["face", "pin", "login", "home"]) $(id).hidden = id !== m.screen;
+  document.querySelectorAll("input[type=password]").forEach(i => i.value = "");
+  if (m.screen === "login") $("byFace").hidden = !m.face;
+  if (m.screen === "home") {
+    list = m.apps; ticked = new Set(list.filter(a => a.locked).map(a => a.id));
+    $("sites").value = m.sites.join("\n"); $("extension").value = m.extension;
+    $("faceState").textContent = m.face ? "Face: enrolled" : "Face: not enrolled";
+    draw();
+  }
+}
+function draw() {
+  const find = $("find").value.toLowerCase();
+  $("apps").replaceChildren(...list.filter(a => a.name.toLowerCase().includes(find)).map(a => {
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: ticked.has(a.id) });
+    box.onchange = () => box.checked ? ticked.add(a.id) : ticked.delete(a.id);
+    const logo = Object.assign(document.createElement("img"), { src: a.icon || "data:,", alt: "" });
+    const label = document.createElement("label");
+    label.append(box, logo, a.name);
+    return label;
+  }));
+}
+function newPin(a, b, old) {
+  if ($(a).value !== $(b).value) return say("The two do not match.");
+  send({ cmd: "set_pin", pin: $(a).value, old });
+}
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => send({ cmd: b.dataset.cmd }));
+$("create").onclick = () => newPin("new1", "new2");
+$("change").onclick = () => newPin("reset", "reset2", $("old").value);
+$("del").onclick = () => send({ cmd: "delete_face", old: $("old").value });
+$("unlock").onclick = () => send({ cmd: "login", pin: $("code").value });
+$("code").onkeydown = e => { if (e.key === "Enter") $("unlock").click(); };
+$("find").oninput = draw;
+$("save").onclick = () => send({ cmd: "save", apps: [...ticked], extension: $("extension").value.trim(),
+  sites: $("sites").value.toLowerCase().split(/\s+/).map(s => s.replace(/^https?:\/\//, "").split("/")[0].replace(/^www\./, "")).filter(Boolean) });
+send({ cmd: "ready" });
+</script>

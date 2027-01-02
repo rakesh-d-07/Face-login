@@ -1,0 +1,60 @@
+name: Build Kubuntu deb
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libopencv-dev clang libclang-dev dpkg-dev
+      - name: Build in the final install folder
+        run: |
+          # The program remembers where it was built, so build it in /opt.
+          APP=/opt/rustface-lock
+          sudo mkdir -p $APP && sudo chown $USER $APP
+          cp -r Cargo.* src models desktop browser-lock $APP/
+          cd $APP
+          BASE=https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models
+          for m in face_detection_yunet/face_detection_yunet_2023mar.onnx face_recognition_sface/face_recognition_sface_2021dec.onnx; do
+            [ -f models/$(basename $m) ] || curl -fL -o models/$(basename $m) $BASE/$m
+          done
+          cargo build --release
+      - name: Make the package
+        run: |
+          APP=/opt/rustface-lock
+          P=$PWD/pkg
+          mkdir -p $P$APP/target/release $P/usr/share/applications $P/DEBIAN
+          cp -r $APP/models $APP/desktop $APP/browser-lock $P$APP/
+          rm -rf $P$APP/browser-lock/src
+          cp $APP/target/release/rustface $P$APP/target/release/
+          install -Dm644 $APP/desktop/icon.png $P/usr/share/icons/hicolor/256x256/apps/rustface-lock.png
+          mkdir -p shlib/debian && printf 'Source: rustface-lock\n\nPackage: rustface-lock\nArchitecture: amd64\n' > shlib/debian/control
+          LIBS=$(cd shlib && dpkg-shlibdeps -O $P$APP/target/release/rustface | sed 's/^shlibs:Depends=//')
+          cat > $P/DEBIAN/control <<END
+          Package: rustface-lock
+          Version: 1.0.${{ github.run_number }}
+          Architecture: amd64
+          Maintainer: RustFace <noreply@example.com>
+          Depends: python3, python3-pyqt6, python3-pyqt6.qtwebengine, opencv-data, libnotify-bin, kdialog, $LIBS
+          Description: Lock apps and websites with face or PIN
+          END
+          cat > $P/usr/share/applications/rustface-lock.desktop <<END
+          [Desktop Entry]
+          Type=Application
+          Name=RustFace Lock
+          Exec=python3 $APP/desktop/app.py
+          Icon=rustface-lock
+          Categories=Utility;
+          END
+          dpkg-deb --root-owner-group --build pkg rustface-lock.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rustface-lock-deb
+          path: rustface-lock.deb
+          if-no-files-found: error

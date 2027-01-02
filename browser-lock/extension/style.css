@@ -522,3 +522,6 @@ body.white .main-container { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
 body.white .action-row { justify-content: center; }
 body.white .cancel-button { color: #991b1b; border-color: #f87171; }
 body.white #status { color: #111; background: none; border: none; }
+
+/* RustFace brighter preview, only on the dark-room white screen. */
+body.white #preview { filter: brightness(1.6) contrast(1.05); }
