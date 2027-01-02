@@ -100,6 +100,8 @@ impl FaceDetector {
 }
 
 /// Used only by the insecure pixel-comparison demo.
+#[allow(dead_code)]
+#[allow(dead_code)]
 pub fn grayscale_face(frame: &Mat, rect: Rect) -> opencv::Result<Mat> {
     let face = Mat::roi(frame, rect)?;
     let mut gray = Mat::default();
